@@ -7,6 +7,7 @@ Never invents or hallucinates absent data.
 
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 import httpx
@@ -43,7 +44,7 @@ ODISHA_DISTRICTS: Dict[str, List[str]] = {
     "Nabarangpur": ["nabarangpur", "nawarangpur", "ନବରଙ୍ଗପୁର"],
     "Nayagarh": ["nayagarh", "ନୟାଗଡ଼"],
     "Nuapada": ["nuapada", "ନୂଆପଡ଼ା"],
-    "Puri": ["puri", "ପୁରୀ", "konark", "pipili"],
+    "Puri": ["puri", "ପୁରୀ", "konark", "pipili", "satapada", "kakatpur", "nimapara"],
     "Rayagada": ["rayagada", "ରାୟଗଡ଼ା", "gunupur"],
     "Sambalpur": ["sambalpur", "ସମ୍ବଲପୁର", "burla", "hirakud"],
     "Subarnapur": ["subarnapur", "sonepur", "ସୁବର୍ଣ୍ଣପୁର"],
@@ -65,15 +66,19 @@ CATEGORY_KEYWORDS: Dict[IncidentCategory, List[str]] = {
     IncidentCategory.FLOOD: [
         "flood water", "flash flood", "waterlogging", "submerged", "inundated", "river overflowing",
         "deluge", "water rising", "high tide", "water entered", "rainwater", "flood",
-        "ବନ୍ୟା ପାଣି", "ଜଳମଗ୍ନ", "ବୁଡିଯାଇଛି", "ଉଛୁଳୁଛି", "ଜଳବନ୍ଦୀ", "ବନ୍ୟା", "ପାଣି"
+        "water level", "water inside", "heavy rain", "overflowing", "flooding", "flooded",
+        "drowning", "knee deep", "waist deep", "neck deep",
+        "ବନ୍ୟା ପାଣି", "ଜଳମଗ୍ନ", "ବୁଡିଯାଇଛି", "ଉଛୁଳୁଛି", "ଜଳବନ୍ଦୀ", "ବନ୍ୟା", "ପାଣି", "ପାଣି ପଶିଛି", "ପ୍ରବଳ ବର୍ଷା"
     ],
     IncidentCategory.CYCLONE_WIND: [
         "cyclone", "gust", "storm", "gale", "cyclonic wind", "tornado", "squall", "high speed wind",
-        "ବାତ୍ୟା", "ଝଡ", "ପବନ", "ପବନର ବେଗ", "ଝଡ଼ତୋଫାନ"
+        "roof blown", "tin roof", "house collapsed", "wall collapsed", "roof collapsed", "house damaged",
+        "ବାତ୍ୟା", "ଝଡ", "ପବନ", "ପବନର ବେଗ", "ଝଡ଼ତୋଫାନ", "ଘର ଭାଙ୍ଗି", "କାନ୍ଥ ଭାଙ୍ଗି"
     ],
     IncidentCategory.STRANDED_PERSONS: [
         "stranded on roof", "trapped on roof", "marooned on roof", "villagers stranded", "people trapped",
         "need rescue", "cut off", "stranded", "marooned", "trapped", "rescue operation",
+        "stuck", "please rescue", "rescue us", "evacuate",
         "ଫସିରହିଛନ୍ତି", "ଆଶ୍ରୟ", "ଘେରି", "ଛାତ ଉପରେ", "ଲୋକେ ଫସିଛନ୍ତି", "ଉଦ୍ଧାର କରନ୍ତୁ"
     ],
     IncidentCategory.ROAD_BLOCK: [
@@ -83,17 +88,19 @@ CATEGORY_KEYWORDS: Dict[IncidentCategory, List[str]] = {
     ],
     IncidentCategory.POWER_FAILURE: [
         "power cut", "blackout", "electric pole", "transformer damaged", "transformer burnt",
-        "no electricity", "live wire hanging", "wires snapped",
+        "no electricity", "live wire hanging", "wires snapped", "power outage", "no power",
+        "electric shock", "pole fallen", "broken wire",
         "ବିଦ୍ୟୁତ କଟିଛି", "ଟ୍ରାନ୍ସଫର୍ମର", "ଲାଇନ କଟିଛି", "ଅନ୍ଧାର", "ଖୁଣ୍ଟ ଭାଙ୍ଗିଛି", "ବିଦ୍ୟୁତ", "କରେଣ୍ଟ"
     ],
     IncidentCategory.SHELTER_DEMAND: [
         "shelter overcrowded", "no drinking water", "food packet", "dry ration", "baby food",
-        "relief camp", "drinking water crisis",
+        "relief camp", "drinking water crisis", "need food", "need water", "no food", "no water", "shelter",
         "ବାତ୍ୟା ଆଶ୍ରୟସ୍ଥଳ", "ଶେଲ୍ଟର", "ଖାଦ୍ୟ ନାହିଁ", "ପିଇବା ପାଣି ନାହିଁ", "ରିଲିଫ"
     ],
     IncidentCategory.MEDICAL_EMERGENCY: [
         "pregnant woman", "labor pain", "snake bite", "dialysis", "critical patient",
         "ambulance cannot reach", "casualty", "injury", "unconscious", "pregnant",
+        "medical emergency", "medical help", "ambulance", "bleeding", "heart attack", "fracture", "sick", "fever",
         "ଗର୍ଭବତୀ ମହିଳା", "ଡାକ୍ତରଖାନା", "ରୋଗୀ", "ଗର୍ଭବତୀ", "ଔଷଧ", "ଆହତ", "ସର୍ପାଘାତ", "ଆମ୍ବୁଲାନ୍ସ"
     ],
 }
@@ -216,15 +223,23 @@ class InformationExtractionEngine:
 
         # Match stranded / affected count
         affected_match = re.search(
-            r"(\d+)\s*(?:people|persons|villagers|families|citizens|residents|children|individuals)?\s*(?:stranded|marooned|trapped|affected|in danger|submerged|homeless|ଫସିଛନ୍ତି|ଜଣ)",
+            r"(\d+)\s*(?:people|persons|villagers|families|citizens|residents|children|kids|members|individuals|men|women|elders)?\s*(?:stranded|marooned|trapped|stuck|affected|in danger|submerged|homeless|need(?:ing)?\s+(?:rescue|help|evacuation)|ଫସିଛନ୍ତି|ଜଣ)",
             normalized_text,
             re.IGNORECASE,
         )
         if affected_match:
             people_affected = int(affected_match.group(1))
         else:
-            # Check standalone count patterns like "around 40 families"
-            alt_match = re.search(r"(?:around|about|over|nearly)?\s*(\d+)\s*(?:families|houses|villagers)", normalized_text, re.IGNORECASE)
+            # Check standalone count patterns like "around 40 families", "12 people", or "family of 5"
+            alt_match = re.search(
+                r"(?:around|about|over|nearly)?\s*(\d+)\s*(?:people|persons|villagers|families|citizens|residents|children|kids|members|individuals|houses)\b",
+                normalized_text,
+                re.IGNORECASE,
+            ) or re.search(
+                r"\bfamily\s+of\s+(\d+)\b",
+                normalized_text,
+                re.IGNORECASE,
+            )
             if alt_match:
                 people_affected = int(alt_match.group(1))
 
@@ -293,6 +308,7 @@ class InformationExtractionEngine:
     @classmethod
     async def extract_structured_incident(cls, request: ExtractionRequest) -> ExtractedIncidentRecord:
         """Full extraction pipeline converting unstructured input to strict validated record."""
+        t0 = time.perf_counter()
         text = request.text.strip()
         lang = request.language_hint or cls.detect_language(text)
 
@@ -322,6 +338,8 @@ class InformationExtractionEngine:
         penalty = len(missing_fields) * 0.05
         final_confidence = max(0.40, min(0.95, confidence - penalty))
 
+        elapsed_ms = round(max(0.01, (time.perf_counter() - t0) * 1000.0), 2)
+
         record = ExtractedIncidentRecord(
             incident_category=category,
             location=location,
@@ -338,6 +356,7 @@ class InformationExtractionEngine:
             detected_language=lang,
             is_advisory=True,
             requires_human_verification=True,
+            extraction_latency_ms=elapsed_ms,
         )
 
         return record

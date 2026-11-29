@@ -90,12 +90,15 @@ export const IncidentSubmitPage: React.FC = () => {
       if (stranded > 0) {
         setValue('personsStranded', stranded);
       }
-      if (extracted.incident_category) {
-        // Map category if it exists in the valid hazard types
+      if (text.match(/house\s*collapse|wall\s*collapse|roof\s*collapse|building\s*collapse|ଘର\s*ଭାଙ୍ଗି|କାନ୍ଥ\s*ଭାଙ୍ଗି/i)) {
+        setValue('hazardType', 'STRUCTURAL_COLLAPSE');
+      } else if (extracted.incident_category) {
         const validHazards = ['FLOOD', 'CYCLONE', 'EMBANKMENT_BREACH', 'STRUCTURAL_COLLAPSE', 'MEDICAL_EMERGENCY', 'OTHER'];
         if (validHazards.includes(extracted.incident_category)) {
           setValue('hazardType', extracted.incident_category as any);
-        } else if (extracted.incident_category === 'TREE_FALL') {
+        } else if (extracted.incident_category === 'CYCLONE_WIND') {
+          setValue('hazardType', 'CYCLONE');
+        } else if (['TREE_FALL', 'ROAD_BLOCK', 'POWER_FAILURE', 'SHELTER_DEMAND'].includes(extracted.incident_category)) {
           setValue('hazardType', 'OTHER');
         } else {
           setValue('hazardType', 'FLOOD');
@@ -127,11 +130,25 @@ export const IncidentSubmitPage: React.FC = () => {
         setValue('hasVulnerablePeople', true);
       }
 
-      showToast(
-        'success',
-        `AI Analysis Complete (${latencyMs.toFixed(2)} ms)`,
-        `Extracted ${extracted.incident_category.replace('_', ' ')} in ${extracted.district || 'Puri'}, ${stranded} people needing rescue.`
-      );
+      const categoryLabel = extracted.incident_category.replace(/_/g, ' ');
+      const districtPart = extracted.district ? ` in ${extracted.district}` : '';
+      const countPart = stranded > 0
+        ? `${stranded} ${stranded === 1 ? 'person' : 'people'} needing rescue`
+        : 'headcount not specified';
+
+      if (extracted.incident_category === 'OTHER' && !extracted.district && stranded === 0) {
+        showToast(
+          'warning',
+          `AI Analysis Complete (${latencyMs.toFixed(2)} ms)`,
+          'No specific hazard, district, or headcount detected in description — please review and select fields manually.'
+        );
+      } else {
+        showToast(
+          'success',
+          `AI Analysis Complete (${latencyMs.toFixed(2)} ms)`,
+          `Extracted ${categoryLabel}${districtPart}, ${countPart}.`
+        );
+      }
     } catch {
       showToast('error', 'AI Extraction Failed', 'Could not run automated analysis.');
     } finally {

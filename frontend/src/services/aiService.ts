@@ -91,7 +91,7 @@ function localDeterministicExtract(rawText: string, lang = 'en'): ExtractedIncid
   const normalizedText = text.replace(/[୦-୯]/g, (m) => odiaDigits[m] || m);
 
   // 2. Extract District
-  let matchedDistrict = 'Puri';
+  let matchedDistrict = '';
   for (const [district, aliases] of Object.entries(ODISHA_DISTRICTS)) {
     if (aliases.some((alias) => textLower.includes(alias.toLowerCase()))) {
       matchedDistrict = district;
@@ -100,28 +100,28 @@ function localDeterministicExtract(rawText: string, lang = 'en'): ExtractedIncid
   }
 
   // 3. Extract Category
-  let category = 'FLOOD';
+  let category = 'OTHER';
   if (/embankment|breach|ghai|bund|dyke|ଘାଇ|ନଦୀବନ୍ଧ|ବାଲିବନ୍ଧ|ଭାଙ୍ଗିଯାଇଛି/i.test(normalizedText)) {
     category = 'EMBANKMENT_BREACH';
-  } else if (/pregnant|labor|baby|infant|snake\s*bite|dialysis|patient|hospital|ଗର୍ଭବତୀ|ରୋଗୀ|ଆହତ|ସର୍ପାଘାତ/i.test(normalizedText)) {
+  } else if (/pregnant|labor|baby|infant|snake\s*bite|dialysis|patient|hospital|medical|ambulance|injury|bleeding|ଗର୍ଭବତୀ|ରୋଗୀ|ଆହତ|ସର୍ପାଘାତ/i.test(normalizedText)) {
     category = 'MEDICAL_EMERGENCY';
   } else if (/tree|fallen\s*tree|uprooted|banyan|ଗଛ\s*ପଡ଼ି|ଗଛ/i.test(normalizedText)) {
     category = 'TREE_FALL';
-  } else if (/house\s*collapse|wall\s*collapse|structural|ଘର\s*ଭାଙ୍ଗିବା|କାନ୍ଥ/i.test(normalizedText)) {
+  } else if (/house\s*collapse|wall\s*collapse|roof\s*collapse|structural|ଘର\s*ଭାଙ୍ଗି|କାନ୍ଥ\s*ଭାଙ୍ଗି/i.test(normalizedText)) {
     category = 'STRUCTURAL_COLLAPSE';
   } else if (/cyclone|gust|gale|squall|storm|wind|ବାତ୍ୟା|ଝଡ|ପବନ/i.test(normalizedText)) {
     category = 'CYCLONE';
   } else if (/road\s*block|highway\s*shut|traffic|ରାସ୍ତା\s*ଅବରୋଧ|ପୋଲ/i.test(normalizedText)) {
     category = 'ROAD_BLOCK';
-  } else if (/submerged|waterlogging|flood|water\s*entered|inundated|deluge|ବନ୍ୟା|ପାଣି|ଜଳମଗ୍ନ/i.test(normalizedText)) {
+  } else if (/submerged|waterlogging|flood|water\s*entered|water\s*rising|water\s*level|heavy\s*rain|inundated|deluge|stranded|trapped|stuck|marooned|ବନ୍ୟା|ପାଣି|ଜଳମଗ୍ନ|ଫସି/i.test(normalizedText)) {
     category = 'FLOOD';
   }
 
   // 4. Extract Stranded / People Affected Count
-  let strandedCount = 1;
-  const countMatch = normalizedText.match(/(\d+)\s*(?:people|persons|villagers|families|citizens|residents|children|individuals)?\s*(?:stranded|marooned|trapped|affected|in danger|submerged|homeless|ଫସିଛନ୍ତି|ଜଣ)/i)
-    || normalizedText.match(/(?:around|about|over|nearly)?\s*(\d+)\s*(?:families|houses|villagers|people)/i)
-    || normalizedText.match(/\b(\d+)\s*(?:people|villagers|residents)\b/i);
+  let strandedCount = 0;
+  const countMatch = normalizedText.match(/(\d+)\s*(?:people|persons|villagers|families|citizens|residents|children|kids|members|individuals)?\s*(?:stranded|marooned|trapped|stuck|affected|in danger|submerged|homeless|need(?:ing)?\s+(?:rescue|help)|ଫସିଛନ୍ତି|ଜଣ)/i)
+    || normalizedText.match(/(?:around|about|over|nearly)?\s*(\d+)\s*(?:families|houses|villagers|people|persons|members)\b/i)
+    || normalizedText.match(/\bfamily\s+of\s+(\d+)\b/i);
   if (countMatch && parseInt(countMatch[1], 10) > 0) {
     strandedCount = parseInt(countMatch[1], 10);
   }
