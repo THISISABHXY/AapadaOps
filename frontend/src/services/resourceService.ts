@@ -5,22 +5,15 @@ import { TacticalResource, ResourceCategory } from '../types/resource';
 export function mapBackendResource(r: any): TacticalResource {
   return {
     id: r.id,
-    resourceCode: r.code || r.resourceCode || `ODRN-${r.id?.substring(0, 6)}`,
+    assetCode: r.code || r.assetCode || r.resourceCode || `ODRN-${r.id?.substring(0, 6)}`,
     name: r.name,
     category: (r.category || 'RESCUE_BOAT') as ResourceCategory,
-    organization: (r.organization || 'ODRAF') as any,
-    districtId: r.district_id || `dst_${(r.district_name || 'kendrapara').toLowerCase()}`,
+    agency: (r.organization || r.agency || 'ODRAF') as any,
     districtName: r.district_name || r.districtName || 'Kendrapara',
-    baseLocation: r.district_name ? `${r.district_name} District Staging Base` : 'Central Depot',
-    latitude: Number(r.latitude || 20.5),
-    longitude: Number(r.longitude || 86.4),
+    homeDepot: r.homeDepot || (r.district_name ? `${r.district_name} District Staging Base` : 'Central Depot'),
     status: (r.status || 'AVAILABLE') as any,
-    quantity: r.quantity ?? 1,
-    unit: r.unit_of_measure || r.unit || 'units',
-    contactPerson: r.contact_person || r.contactPerson || 'Store In-Charge',
-    contactPhone: r.contact_phone || r.contactPhone || '+91 94370 00000',
-    capacity: r.capacity ? `${r.capacity} ${r.capacity_unit || ''}` : undefined,
-    lastInspectedAt: r.updated_at || r.lastInspectedAt || new Date().toISOString(),
+    conditionRating: r.conditionRating || 'EXCELLENT',
+    lastInspected: r.updated_at || r.lastInspected || r.lastInspectedAt || new Date().toISOString(),
   };
 }
 
@@ -41,5 +34,39 @@ export const resourceService = {
       return DEMO_RESOURCES.filter((r) => r.category === category);
     }
     return DEMO_RESOURCES;
+  },
+
+  createResource: async (data: {
+    name: string;
+    category: string;
+    organization: string;
+    district_name: string;
+    quantity?: number;
+    unit_of_measure?: string;
+  }): Promise<TacticalResource> => {
+    const isDemo = localStorage.getItem('aapadaops_demo_mode') === 'true';
+    if (!isDemo) {
+      try {
+        const res = await apiClient.post<any>('/resources', data);
+        return mapBackendResource(res);
+      } catch (err) {
+        console.warn('Backend resource create failed, using demo fallback:', err);
+      }
+    }
+
+    const created: TacticalResource = {
+      id: 'res_' + Math.random().toString(36).substring(2, 8),
+      assetCode: `ODRN-${data.category.slice(0, 3)}-${Math.floor(100 + Math.random() * 900)}`,
+      name: data.name,
+      category: data.category as ResourceCategory,
+      agency: data.organization as any,
+      districtName: data.district_name,
+      homeDepot: `${data.district_name} District Staging Base`,
+      status: 'AVAILABLE',
+      conditionRating: 'EXCELLENT',
+      lastInspected: new Date().toISOString(),
+    };
+    DEMO_RESOURCES.unshift(created);
+    return created;
   },
 };

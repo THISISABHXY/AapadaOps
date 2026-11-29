@@ -19,6 +19,7 @@ export function mapBackendTask(t: any): Task {
     targetLongitude: Number(t.target_longitude || t.targetLongitude || 86.4),
     status: (t.status || 'ASSIGNED') as TaskStatus,
     slaHours: t.sla_hours || t.slaHours || 4,
+    slaDeadline: t.deadline || t.sla_deadline || t.slaDeadline || new Date(Date.now() + 4 * 3600000).toISOString(),
     deadline: t.deadline || new Date(Date.now() + 4 * 3600000).toISOString(),
     progressUpdates: t.progress_updates || [],
     createdAt: t.created_at || new Date().toISOString(),
@@ -46,7 +47,7 @@ export function mapBackendTeam(team: any): TacticalUnit {
       boats: team.specialization === 'WATER_RESCUE' ? 4 : 2,
       ambulances: 1,
       pumps: 3,
-      generators: 2,
+      dgSets: 2,
     },
   };
 }
@@ -143,6 +144,7 @@ export const taskService = {
       targetLongitude: data.targetLongitude,
       status: 'ASSIGNED',
       slaHours: data.slaHours,
+      slaDeadline: new Date(Date.now() + data.slaHours * 3600000).toISOString(),
       deadline: new Date(Date.now() + data.slaHours * 3600000).toISOString(),
       progressUpdates: [],
       createdAt: new Date().toISOString(),

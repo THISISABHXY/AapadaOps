@@ -790,7 +790,7 @@ export const IncidentMapPage: React.FC = () => {
                       variant={
                         activeIncident.status === 'VERIFIED'
                           ? 'forest'
-                          : activeIncident.status === 'CRITICAL' || activeIncident.reportedSeverity === 'CRITICAL'
+                          : activeIncident.reportedSeverity === 'CRITICAL'
                           ? 'emergency'
                           : 'amber'
                       }

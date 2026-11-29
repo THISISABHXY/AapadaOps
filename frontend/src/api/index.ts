@@ -3,7 +3,7 @@
  * Re-exports apiClient and core endpoints for standardized imports across the application.
  */
 
-export { apiClient, publicApiClient } from '../services/apiClient';
+export { apiClient } from '../services/apiClient';
 export * from '../services/incidentService';
 export * from '../services/alertService';
 export * from '../services/shelterService';

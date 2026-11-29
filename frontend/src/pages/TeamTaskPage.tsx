@@ -157,7 +157,7 @@ export const TeamTaskPage: React.FC = () => {
                               Mobilize En Route →
                             </GovButton>
                           )}
-                          {(task.status === 'EN_ROUTE' || task.status === 'ASSIGNED') && task.status !== 'ON_SCENE' && (
+                          {(task.status === 'EN_ROUTE' || task.status === 'ASSIGNED') && (
                             <GovButton
                               variant="primary"
                               size="sm"

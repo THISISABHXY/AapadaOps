@@ -20,14 +20,26 @@ export const analyticsService = {
         const res = await apiClient.get<any>('/analytics/summary');
         if (res?.kpis) {
           return {
+            activeDisastersCount: res.kpis.active_disasters_count ?? 2,
+            totalIngestedIncidents: res.kpis.total_incidents ?? 0,
             totalIncidents: res.kpis.total_incidents,
             activeIncidents: res.kpis.active_incidents,
             verifiedIncidents: res.kpis.verified_incidents,
             resolvedIncidents: res.kpis.resolved_incidents,
-            deployedTacticalForces: res.kpis.deployed_units,
+            unverifiedIncidentsCount: res.kpis.unverified_incidents ?? 0,
+            verifiedActiveTasksCount: res.kpis.active_incidents ?? 0,
+            resolvedTasksCount: res.kpis.resolved_incidents ?? 0,
+            totalEvacuatedCitizens: res.kpis.total_evacuated_citizens ?? 0,
+            operationalSheltersCount: res.kpis.operational_shelters_count ?? 0,
+            averageShelterOccupancyRate: res.kpis.shelter_occupancy_rate ?? 0,
             shelterOccupancyRate: res.kpis.shelter_occupancy_rate,
+            deployedTacticalUnitsCount: res.kpis.deployed_units ?? 0,
+            deployedTacticalForces: res.kpis.deployed_units,
+            availableTacticalUnitsCount: res.kpis.available_units ?? 0,
+            averageResponseMinutes: res.kpis.average_response_time_minutes || 28,
             averageResponseTimeMinutes: res.kpis.average_response_time_minutes || 28,
             highRiskDistrictsCount: 4,
+            activeStateAlertTier: res.kpis.active_state_alert_tier || 'ORANGE',
           };
         }
       } catch (err) {

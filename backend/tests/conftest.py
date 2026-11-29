@@ -42,9 +42,11 @@ TestSessionLocal = async_sessionmaker(
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_test_database():
-    """Ensure database connection and schema are ready."""
+    """Ensure database connection, schema, and seed reference data are ready."""
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    async with TestSessionLocal() as session:
+        await seed_database(session)
     yield
     await test_engine.dispose()
 
